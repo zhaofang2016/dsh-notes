@@ -1,0 +1,5 @@
+# 便签插件：Host 侧一行，页面由 client.js 注册到主区域和左侧导航。
+- insert:
+    - id: notes
+      name: 'dsh-notes'
+      config: {}

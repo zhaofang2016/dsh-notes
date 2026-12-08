@@ -1,0 +1,54 @@
+{
+  "name": "dsh-notes",
+  "version": "1.0.0",
+  "description": "Daily work notes with deadlines and reminders for DeepSeek Harness.",
+  "license": "MIT",
+  "author": "陈昭良",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "notes",
+    "todo",
+    "reminder"
+  ],
+  "homepage": "https://github.com/zhaofang2016/dsh-notes#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhaofang2016/dsh-notes"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "weather.js",
+    "report.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

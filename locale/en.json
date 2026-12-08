@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Notes",
+    "description": "Daily work notes with deadlines, reminders, pinning and live weather. Open Notes in the left sidebar to record what to do each day, tick items done, and set deadlines and subtasks. Each note is reminded once a day inside the app during the three days before its deadline and once on the deadline day. Pinned notes stay at the top of the page, a live weather card sits above the calendar, and the Report button builds weekly, monthly, and yearly summaries. Reminders appear in the app only, and the agent can manage the same notes with the notes tool. Weather comes from wttr.in and falls back to Open-Meteo; city search also comes from Open-Meteo, so the city name or coordinates you set are sent to those services."
+  }
+}
