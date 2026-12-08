@@ -28,11 +28,11 @@
       "versions": [
         {
           "version": "1.0.0",
-          "publishTimestamp": 1796715601,
+          "publishTimestamp": 1796720331,
           "source": {
             "type": "git",
             "url": "https://github.com/zhaofang2016/dsh-notes",
-            "commit": "bf18950940da67bfb71457c5f1dd332e5f786dea"
+            "commit": "3654e1cefa5619bac8603ad28046b43243f97d12"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5 <0.3.0"
