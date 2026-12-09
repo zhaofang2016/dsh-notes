@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "title": {
+    "zh": "我的 DSH 插件",
+    "en": "My DSH plugins"
+  },
+  "description": {
+    "zh": "日常使用的 DeepSeek Harness 插件。",
+    "en": "The DeepSeek Harness plugins I use every day."
+  },
+  "plugins": [
+    {
+      "name": "dsh-notes",
+      "title": {
+        "zh": "便签",
+        "en": "Notes"
+      },
+      "description": {
+        "zh": "带截止日期、提醒、置顶和实时天气的每日工作便签：记录每天要做的工作，勾选完成，设置截止日期和子任务，到期前 3 天每天在应用内提醒；置顶的便签常驻页面顶部，还能一键生成周报、月报和年报。",
+        "en": "Daily work notes with deadlines, reminders, pinning and live weather: record what to do each day, tick items done, set deadlines and subtasks, and get a daily reminder during the three days before a deadline. Pinned notes stay at the top, and weekly, monthly and yearly reports are one click away."
+      },
+      "icon": "icons/dsh-notes.svg",
+      "author": "陈昭良",
+      "homepage": "https://github.com/zhaofang2016/dsh-notes#readme",
+      "repository": {
+        "url": "https://github.com/zhaofang2016/dsh-notes"
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1796783168,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/zhaofang2016/dsh-notes",
+            "commit": "fe207fa6bc966daeb0ae6d2c2539e085e2ec89df"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.3.0"
+          }
+        }
+      ]
+    }
+  ]
+}
