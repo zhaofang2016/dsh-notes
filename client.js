@@ -24,6 +24,11 @@ window.__ModuleLoader__.load({
       newNote: '新建便签',
       views: '视图',
       viewToday: '今日',
+      viewWeek: '本周',
+      weekOf: '{start} - {end}',
+      weekDay: '{weekday} {date}',
+      showWholeWeek: '看整周',
+      viewingDay: '当天',
       viewAll: '全部',
       viewDue: '即将到期',
       viewOverdue: '已逾期',
@@ -178,6 +183,11 @@ window.__ModuleLoader__.load({
       newNote: 'New note',
       views: 'Views',
       viewToday: 'Today',
+      viewWeek: 'This week',
+      weekOf: '{start} - {end}',
+      weekDay: '{weekday} {date}',
+      showWholeWeek: 'Show whole week',
+      viewingDay: 'That day',
       viewAll: 'All',
       viewDue: 'Due soon',
       viewOverdue: 'Overdue',
@@ -381,6 +391,15 @@ window.__ModuleLoader__.load({
       return index === -1 ? 12 : index
     }
     const degree = (value) => (value === null || value === undefined ? '—' : String(Math.round(value)))
+
+    /** 一周的范围：周一到周日。 */
+    const weekRange = (value) => {
+      const date = parseDate(value)
+      const weekday = date.getDay()
+      const monday = addDays(value, weekday === 0 ? -6 : 1 - weekday)
+      return { start: monday, end: addDays(monday, 6) }
+    }
+    const weekdayLabel = (value, translate) => translate('weekdays')[(parseDate(value).getDay() + 6) % 7]
 
     /** 距截止日的天数；不在提醒窗口内返回 null。 */
     function remindDays(note, today) {
@@ -604,6 +623,7 @@ window.__ModuleLoader__.load({
       }
       const paths = {
         note: ['M3 2.5h7l3 3v8H3z', 'M10 2.5v3h3'],
+        days: ['M2.5 4.5h11v9h-11z', 'M5.5 7h.01M8 7h.01M10.5 7h.01', 'M5.5 10.5h.01M8 10.5h.01'],
         place: ['M8 14s5-4.6 5-8a5 5 0 0 0-10 0c0 3.4 5 8 5 8z', 'M8 7.8a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z'],
         down: ['M4 6l4 4 4-4'],
         refresh: ['M13.5 8a5.5 5.5 0 1 1-1.6-3.9', 'M13.5 2.5v3h-3'],
@@ -1243,6 +1263,7 @@ window.__ModuleLoader__.load({
     }
 
     const VIEW_ROWS = [
+      ['week', 'days', 'viewWeek', 'is-plain'],
       ['today', 'calendar', 'viewToday', 'is-plain'],
       ['all', 'list', 'viewAll', 'is-plain'],
       ['due', 'clock', 'viewDue', 'is-warn'],
@@ -1625,7 +1646,8 @@ window.__ModuleLoader__.load({
 
     function NotesPage({ store, t }) {
       const snap = useSyncExternalStore(store.subscribe, store.getSnapshot)
-      const [view, setView] = useState('today')
+      const [view, setView] = useState('week')
+      const [dayOnly, setDayOnly] = useState(false)
       const [selectedDate, setSelectedDate] = useState(snap.today)
       const [month, setMonth] = useState(() => {
         const now = parseDate(snap.today)
@@ -1641,6 +1663,7 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         setSelectedDate(snap.today)
+        setDayOnly(false)
       }, [snap.today])
 
       /** 执行一次写操作；失败时显示原因，并返回 `{ ok: false }` 而不是抛出。 */
@@ -1659,6 +1682,8 @@ window.__ModuleLoader__.load({
         const notes = snap.notes
         return {
           today: notes.filter((note) => note.recordDate === snap.today).length,
+          week: notes.filter((note) => note.recordDate >= weekRange(snap.today).start
+            && note.recordDate <= weekRange(snap.today).end).length,
           all: notes.length,
           due: notes.filter((note) => !note.done && note.deadline !== '' && daysBetween(snap.today, note.deadline) >= 0).length,
           overdue: notes.filter((note) => !note.done && note.deadline !== '' && daysBetween(snap.today, note.deadline) < 0).length,
@@ -1690,7 +1715,11 @@ window.__ModuleLoader__.load({
           || note.deadline.includes(needle)
           || note.subtasks.some((item) => item.text.toLowerCase().includes(needle))
         let list
-        if (view === 'today') list = snap.notes.filter((note) => note.recordDate === selectedDate)
+        if (view === 'week') {
+          const range = weekRange(selectedDate)
+          list = snap.notes.filter((note) => note.recordDate >= range.start && note.recordDate <= range.end)
+          if (dayOnly) list = list.filter((note) => note.recordDate === selectedDate)
+        } else if (view === 'today') list = snap.notes.filter((note) => note.recordDate === selectedDate)
         else if (view === 'all') list = snap.notes
         else if (view === 'due') list = snap.notes.filter((note) => !note.done && note.deadline !== '' && daysBetween(snap.today, note.deadline) >= 0)
         else if (view === 'overdue') list = snap.notes.filter((note) => !note.done && note.deadline !== '' && daysBetween(snap.today, note.deadline) < 0)
@@ -1701,22 +1730,35 @@ window.__ModuleLoader__.load({
           if (left.done !== right.done) return left.done ? 1 : -1
           return right.recordDate.localeCompare(left.recordDate) || right.createdAt - left.createdAt
         })
-      }, [snap.notes, snap.today, view, selectedDate, query])
+      }, [snap.notes, snap.today, view, selectedDate, dayOnly, query])
 
       const open = visible.filter((note) => !note.done)
       const done = visible.filter((note) => note.done)
+      // 本周视图按天分组；其它视图保持平铺。
+      const weekGroups = view !== 'week' || dayOnly
+        ? null
+        : [...new Set(visible.map((note) => note.recordDate))].sort().map((date) => {
+          const items = visible.filter((note) => note.recordDate === date)
+          return {
+            date,
+            open: items.filter((note) => !note.done),
+            done: items.filter((note) => note.done),
+          }
+        })
       const selected = snap.notes.find((note) => note.id === selectedId) || null
       const searching = query.trim() !== ''
 
       const pickDate = (date) => {
         setSelectedDate(date)
-        setView('today')
+        setView('week')
+        setDayOnly(true)
         const picked = parseDate(date)
         setMonth({ year: picked.getFullYear(), month: picked.getMonth() })
       }
       const showView = (id) => {
         setView(id)
-        if (id === 'today') {
+        setDayOnly(false)
+        if (id === 'today' || id === 'week') {
           setSelectedDate(snap.today)
           const now = parseDate(snap.today)
           setMonth({ year: now.getFullYear(), month: now.getMonth() })
@@ -1727,10 +1769,12 @@ window.__ModuleLoader__.load({
         setMonth({ year: next.getFullYear(), month: next.getMonth() })
       }
       const togglePin = (note) => run(() => store.save({ id: note.id, pinned: !note.pinned }))
+      const addDate = view === 'today' || (view === 'week' && dayOnly) ? selectedDate : snap.today
       const addNote = (title, deadline) => run(async () => {
-        const saved = await store.save({ title, deadline, recordDate: snap.today })
+        const saved = await store.save({ title, deadline, recordDate: addDate })
         setSelectedId(saved.id)
-        setView('today')
+        setView('week')
+        setDayOnly(false)
         setSelectedDate(saved.recordDate)
       })
       const startNewNote = () => {
@@ -1738,14 +1782,23 @@ window.__ModuleLoader__.load({
         setTimeout(() => quickRef.current?.focus(), 0)
       }
 
-      const headTitle = view === 'today'
-        ? longDate(selectedDate)
-        : t({ today: 'viewToday', all: 'viewAll', due: 'viewDue', overdue: 'viewOverdue', done: 'viewDone' }[view])
-      const dayOpen = snap.notes.filter((note) => note.recordDate === selectedDate && !note.done).length
-      const dayDone = snap.notes.filter((note) => note.recordDate === selectedDate && note.done).length
+      const week = weekRange(selectedDate)
+      const weekNotes = snap.notes.filter((note) => note.recordDate >= week.start && note.recordDate <= week.end)
+      const headTitle = view === 'week'
+        ? (dayOnly
+          ? longDate(selectedDate)
+          : t('weekOf', { start: shortDate(week.start), end: shortDate(week.end) }))
+        : view === 'today'
+          ? longDate(selectedDate)
+          : t({ today: 'viewToday', all: 'viewAll', due: 'viewDue', overdue: 'viewOverdue', done: 'viewDone' }[view])
+      const scoped = view === 'week'
+        ? (dayOnly ? snap.notes.filter((note) => note.recordDate === selectedDate) : weekNotes)
+        : view === 'today' ? snap.notes.filter((note) => note.recordDate === selectedDate) : visible
+      const dayOpen = scoped.filter((note) => !note.done).length
+      const dayDone = scoped.filter((note) => note.done).length
       const emptyText = searching
         ? t('emptySearch')
-        : view !== 'today'
+        : view !== 'today' && view !== 'week'
           ? t('emptyView')
           : selectedDate === snap.today ? t('emptyToday') : t('emptyDate', { date: shortDate(selectedDate) })
       const banner = actionError !== '' ? t('errorAction', { message: actionError }) : snap.syncError
@@ -1818,10 +1871,19 @@ window.__ModuleLoader__.load({
                 h(ReminderBar, { snap, t, onDismiss: () => run(() => store.saveSettings({ dismissedOn: snap.today })) }),
                 h('div', { className: 'dsh-notes-day-head' },
                   h('h2', null, headTitle),
+                  view === 'week' && !dayOnly ? h('span', { className: 'dsh-notes-tag' }, t('viewWeek')) : null,
+                  view === 'week' && dayOnly ? h('span', { className: 'dsh-notes-tag' }, t('viewingDay')) : null,
                   view === 'today' && selectedDate === snap.today ? h('span', { className: 'dsh-notes-tag' }, t('todayTag')) : null,
-                  view === 'today' ? h('span', { className: 'dsh-notes-stat' }, t('openCount', { open: dayOpen, done: dayDone })) : null,
+                  view === 'week' && dayOnly
+                    ? h('button', { type: 'button', className: 'dsh-notes-link', onClick: () => setDayOnly(false) }, t('showWholeWeek'))
+                    : null,
+                  view === 'week' || view === 'today'
+                    ? h('span', { className: 'dsh-notes-stat' }, t('openCount', { open: dayOpen, done: dayDone }))
+                    : null,
                 ),
-                view === 'today' ? h(QuickAdd, { today: snap.today, t, onAdd: addNote, inputRef: quickRef }) : null,
+                view === 'week' || view === 'today'
+                  ? h(QuickAdd, { today: addDate, t, onAdd: addNote, inputRef: quickRef })
+                  : null,
                 visible.length === 0
                   ? h('div', { className: 'dsh-notes-empty' },
                     emptyText,
@@ -1830,26 +1892,47 @@ window.__ModuleLoader__.load({
                       : null,
                   )
                   : null,
-                open.length > 0
-                  ? h(Section, { label: t('sectionOpen', { count: open.length }) },
-                    open.map((note) => h(Card, {
+                weekGroups === null
+                  ? h(React.Fragment, null,
+                    open.length > 0
+                      ? h(Section, { label: t('sectionOpen', { count: open.length }) },
+                        open.map((note) => h(Card, {
+                          key: note.id, note, today: snap.today, selected: note.id === selectedId, pinDisabled, t,
+                          onToggle: (item) => run(() => store.save({ ...item, done: !item.done })),
+                          onTogglePin: togglePin,
+                          onSelect: setSelectedId,
+                        })),
+                      )
+                      : null,
+                    done.length > 0
+                      ? h(Section, { label: t('sectionDone', { count: done.length }) },
+                        done.map((note) => h(Card, {
+                          key: note.id, note, today: snap.today, selected: note.id === selectedId, pinDisabled, t,
+                          onToggle: (item) => run(() => store.save({ ...item, done: !item.done })),
+                          onTogglePin: togglePin,
+                          onSelect: setSelectedId,
+                        })),
+                      )
+                      : null,
+                  )
+                  : weekGroups.map((group) => h('div', { key: group.date, className: 'dsh-notes-week-group' },
+                    h('div', { className: 'dsh-notes-week-day' },
+                      h('span', null, t('weekDay', { weekday: weekdayLabel(group.date, t), date: shortDate(group.date) })),
+                      h('span', { className: 'dsh-notes-week-count' }, t('openCount', { open: group.open.length, done: group.done.length })),
+                    ),
+                    group.open.map((note) => h(Card, {
                       key: note.id, note, today: snap.today, selected: note.id === selectedId, pinDisabled, t,
                       onToggle: (item) => run(() => store.save({ ...item, done: !item.done })),
                       onTogglePin: togglePin,
                       onSelect: setSelectedId,
                     })),
-                  )
-                  : null,
-                done.length > 0
-                  ? h(Section, { label: t('sectionDone', { count: done.length }) },
-                    done.map((note) => h(Card, {
+                    group.done.map((note) => h(Card, {
                       key: note.id, note, today: snap.today, selected: note.id === selectedId, pinDisabled, t,
                       onToggle: (item) => run(() => store.save({ ...item, done: !item.done })),
                       onTogglePin: togglePin,
                       onSelect: setSelectedId,
                     })),
-                  )
-                  : null,
+                  )),
               )
               : null,
             ),
@@ -2046,6 +2129,10 @@ body[data-ds-dark-theme] .dsh-notes{--wx-cloud:#6f7887;--wx-cloud-shade:#59616e}
 .dsh-notes-quick-hint{min-width:0;font-size:12px;color:var(--n-text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsh-notes-quick-row .dsh-notes-quick-hint{flex:1;text-align:right}
 .dsh-notes-section{margin-bottom:14px}
+.dsh-notes-week-group{margin-bottom:16px}
+.dsh-notes-week-day{display:flex;align-items:baseline;gap:8px;margin:0 2px 8px;font-size:12px;color:var(--n-text3)}
+.dsh-notes-week-day span:first-child{font-weight:600;color:var(--n-text2)}
+.dsh-notes-week-count{margin-left:auto}
 .dsh-notes-section-head{display:flex;align-items:center;gap:8px;margin:0 2px 8px;font-size:12px;color:var(--n-text3)}
 .dsh-notes-section-line{flex:1;height:1px;background:var(--n-line2)}
 .dsh-notes-card{display:flex;gap:12px;margin-bottom:10px;padding:11px 14px 10px;border:1px solid var(--n-line);border-radius:12px;background:var(--n-bg);cursor:pointer}
